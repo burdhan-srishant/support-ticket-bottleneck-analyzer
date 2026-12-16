@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="An interactive SQLite lab for finding delayed support handoffs and SLA breaches.">
+<title>Queue Signal — Support Ticket Bottleneck Analyzer</title>
+<link rel="stylesheet" href="./signal.css">
+<script defer src="./vendor/sql-wasm-inline.js"></script>
+<script type="module" src="./app.mjs"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to analysis</a>
+<header class="top wrap"><a class="identity" href="./"><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span> Queue Signal <span class="edition">/ 01</span></a><nav aria-label="Primary"><a href="#routes">Handoffs</a><a href="#tickets">Tickets</a><a href="#method">Method</a></nav><span class="top-badge">SQLITE LAB</span></header>
+<main id="main" class="wrap">
+<section class="hero" aria-labelledby="headline">
+  <div><p class="overline"><span class="dot"></span> SUPPORT OPERATIONS / NOV 2026</p><h1 id="headline">Find where<br>tickets <em>stall.</em></h1><p class="lede">Trace slow queue transfers, spot recurring issues, and see which tickets missed their resolution targets.</p></div>
+  <div class="schematic" aria-hidden="true">
+    <svg viewBox="0 0 440 238" fill="none" focusable="false">
+      <defs><pattern id="grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" stroke="#37334c" stroke-width="1"/></pattern></defs>
+      <rect width="440" height="238" fill="url(#grid)"/>
+      <path d="M18 147H108L154 102H253L316 44H422" stroke="#8170de" stroke-width="2"/>
+      <path d="M108 147H244L308 193H422" stroke="#57536e" stroke-width="2" stroke-dasharray="6 5"/>
+      <path d="M154 102H253" stroke="#eeb674" stroke-width="3"/>
+      <g fill="#1b182d" stroke="#b19df9" stroke-width="2"><circle cx="45" cy="147" r="6"/><circle cx="108" cy="147" r="7"/><circle cx="154" cy="102" r="7"/><circle cx="316" cy="44" r="7"/><circle cx="385" cy="44" r="6"/></g>
+      <circle cx="253" cy="102" r="15" fill="#ebb679" fill-opacity=".13"/><circle cx="253" cy="102" r="7" fill="#efb875"/>
+      <g fill="#bab2d0" font-family="monospace" font-size="10" letter-spacing="2"><text x="22" y="169">IN</text><text x="120" y="78">TRIAGE</text><text x="285" y="217">DIRECT ROUTE</text><text x="333" y="29">RESOLVE</text></g>
+      <text x="212" y="132" fill="#efb875" font-family="monospace" font-size="10" letter-spacing="1.7">DELAY SIGNAL</text>
+    </svg>
+    <p>Fig. 01 <span>Illustrated ticket routing</span></p>
+  </div>
+</section>
+<form id="filters" class="filters" aria-label="Analysis filters">
+  <div class="filter-intro"><span class="section-number">01</span><strong>Set your view</strong></div>
+  <div class="field"><label for="window">Opened in</label><select id="window" disabled><option value="28">Last 28 days</option><option value="14">Last 14 days</option><option value="7">Last 7 days</option></select></div>
+  <div class="field"><label for="priority">Priority</label><select id="priority" disabled><option value="all">All priorities</option><option value="urgent">Urgent</option><option value="standard">Standard</option></select></div>
+  <div class="field"><label for="issue">Issue</label><select id="issue" disabled><option value="all">All issues</option><option>Account access</option><option>Billing</option><option>Integration</option><option>Reporting</option></select></div>
+  <div class="field"><label for="limit">Slow handoff after</label><select id="limit" disabled><option value="60">1 hour</option><option value="240" selected>4 hours</option><option value="480">8 hours</option><option value="720">12 hours</option></select></div>
+  <button type="button" id="reset-filters" class="text-button" disabled>Reset filters</button>
+</form>
+<p class="state" id="state" role="status">Opening the sample database…</p>
+<noscript><p class="state">Enable JavaScript to run SQLite and use the interactive analysis.</p></noscript>
+<div id="analysis" hidden>
+  <section class="metrics" aria-label="Ticket metrics">
+    <article><span>Tickets in view</span><strong id="volume"></strong><small>Opened in the selected window</small></article>
+    <article><span>SLA breaches</span><strong id="breaches"></strong><small id="breach-rate"></small></article>
+    <article><span>Still open</span><strong id="open-count"></strong><small>As of the fixed snapshot</small></article>
+  </section>
+  <div class="dual">
+  <section id="routes" class="panel" aria-labelledby="route-title">
+    <div class="panel-top"><span class="section-number">02 / ROUTING</span><span class="chip">RANKED BY P90</span></div><h2 id="route-title">Handoff delays</h2>
+    <p class="panel-intro">Time between leaving one queue and entering the next. P90 is the wait at or below which 90% of observed handoffs fall.</p>
+    <div id="route-list" class="route-list"></div>
+  </section>
+  <section id="issues" class="panel" aria-labelledby="issue-title">
+    <div class="panel-top"><span class="section-number">03 / PATTERNS</span></div><h2 id="issue-title">Recurring issues</h2>
+    <p class="panel-intro">Issue categories ranked by number of SLA breaches. Select one to narrow the analysis.</p>
+    <div id="issue-list" class="issue-list"></div>
+  </section>
+  </div>
+  <section id="tickets" class="panel ticket-panel" aria-labelledby="ticket-title">
+    <div class="panel-top"><span class="section-number">04 / INCIDENT REGISTER</span><button type="button" id="export" class="button">Export CSV <span aria-hidden="true">↓</span></button></div>
+    <h2 id="ticket-title">Breached tickets</h2><p class="panel-intro">Ordered by minutes past the resolution target. Export includes every matching breach.</p>
+    <div id="ticket-results"></div>
+  </section>
+</div>
+<section id="method" class="method" aria-labelledby="method-title">
+  <div><span class="section-number">05 / FIELD NOTES</span><h2 id="method-title">How it works</h2><p>Built with real SQLite running in the browser. All records are synthetic; nothing is uploaded.</p></div>
+  <div class="details">
+    <details><summary>Window and resolution SLA</summary><p>Tickets are selected by opening time, from the start of the UTC window up to Dec 1, 2026 at 00:00 UTC. Urgent tickets have an 8-hour target and standard tickets have 24 hours. Resolution uses elapsed clock time, including nights and weekends. Open tickets use their age at the snapshot. A ticket exactly at its target has not breached it.</p></details>
+    <details><summary>Handoffs and limits</summary><p>SQLite pairs consecutive visits to different queues using a window function. A handoff is counted only after the next queue is entered. Time spent inside a queue is outside this measure. The slow threshold is strict and does not change the SLA. P90 uses the nearest rank; read it alongside sample size. These patterns point to places to investigate; they do not establish cause.</p></details>
+    <details><summary>Read the report SQL</summary><pre id="sql-source" tabindex="0">SQL loads with the analysis.</pre><a href="./data/report.sql">Open SQL file</a></details>
+  </div>
+</section>
+</main>
+<footer class="footer wrap"><span>QUEUE SIGNAL / SYNTHETIC DATA LAB</span><a href="https://github.com/burdhan-srishant/support-ticket-bottleneck-analyzer">Source on GitHub ↗</a><a href="https://burdhan-srishant.github.io/#projects">Back to portfolio ↗</a></footer>
+</body></html>
