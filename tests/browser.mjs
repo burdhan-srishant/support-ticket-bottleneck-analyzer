@@ -36,7 +36,14 @@ try {
     assert.equal(await page.locator('#volume').innerText(),'112');
     await page.getByText('Read the report SQL',{exact:true}).click();
     assert.match(await page.locator('#sql-source').innerText(),/WITH cohort AS/);
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
+    const horizontal = await page.evaluate(() => ({
+      viewport:innerWidth, page:document.documentElement.scrollWidth,
+      outliers:[...document.querySelectorAll('body *')].filter(el => {
+        const rect=el.getBoundingClientRect();
+        return rect.right > innerWidth + 1 && !el.closest('.table-scroll, pre, svg');
+      }).map(el => el.id || el.className || el.tagName).slice(0,12),
+    }));
+    assert.ok(horizontal.page <= horizontal.viewport,JSON.stringify(horizontal));
     assert.deepEqual(errors,[]);
     console.log('Browser workflow passed at ' + width + 'px');
     await page.close();
